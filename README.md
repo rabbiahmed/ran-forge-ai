@@ -6,7 +6,7 @@ RANForge is an experimental C++20 project focused on radio access network (RAN) 
 
 The project explores how modern C++ and GPU computing can be applied to wireless resource scheduling workloads through an incremental, measurement-driven engineering approach.
 
-The initial implementation establishes a CPU-based scheduling foundation, deterministic workload generation, and a reproducible benchmarking framework. These components provide a reference for future performance experiments and GPU implementations.
+The initial implementation establishes a CPU-based scheduling foundation, deterministic workload generation, and a reproducible benchmarking framework. An optional NVIDIA CUDA build path has now been introduced as the foundation for future GPU scheduling experiments.
 
 ## Project Objectives
 
@@ -19,7 +19,7 @@ The initial implementation establishes a CPU-based scheduling foundation, determ
 
 ## Current Status
 
-**Implemented: CPU Scheduler and Benchmarking Framework**
+**Implemented: CPU Scheduler, Benchmarking Framework, and Initial CUDA Integration**
 
 The current implementation includes:
 
@@ -34,6 +34,9 @@ The current implementation includes:
 - Multiple workload configurations for evaluating scheduler performance.
 - Unit tests covering domain models, scheduling behavior, and workload generation.
 - Initial Release-mode CPU performance measurements and environment metadata.
+- Optional CUDA support through CMake.
+- A CUDA vector-add kernel demonstrating GPU execution and correctness.
+- Conditional CUDA correctness testing through CTest.
 
 ### CPU Scheduling Algorithm
 
@@ -73,6 +76,24 @@ Current benchmark configurations:
 | 4,096 | 273 |
 
 The initial baseline uses five repetitions and a minimum measurement time of 0.5 seconds per repetition.
+
+### Initial CUDA Integration
+
+RANForge now supports an optional CUDA build configuration.
+
+The initial CUDA component is a vector-addition kernel that:
+
+- Allocates and transfers input data between host and device memory.
+- Executes a CUDA kernel on the NVIDIA GPU.
+- Copies results back to host memory.
+- Validates all output elements.
+- Checks CUDA runtime and kernel execution errors.
+
+The CUDA executable is registered with CTest when CUDA support is enabled.
+
+The current CMake configuration targets NVIDIA GPU architecture `sm_75` (compute capability 7.5).
+
+**Important:** Vector addition is an initial CUDA integration and correctness demonstration. It is not a GPU implementation of the RAN scheduler, nor does it establish a GPU performance advantage.
 
 ## CPU Performance Baseline
 
@@ -116,13 +137,13 @@ The original benchmark data and environment metadata are maintained in the repos
 | Component | Technology |
 |---|---|
 | Programming language | C++20 |
+| GPU programming | NVIDIA CUDA (optional) |
 | Build system | CMake |
 | Build generator | Ninja |
 | Compiler | GCC |
 | Unit testing | GoogleTest |
 | Benchmarking | Google Benchmark |
 | Version control | Git / GitHub |
-| Planned GPU development | NVIDIA CUDA |
 | Planned profiling | NVIDIA Nsight Systems and Nsight Compute |
 
 GoogleTest and Google Benchmark are fetched automatically through CMake FetchContent during configuration. An internet connection is therefore required for the initial dependency download.
@@ -138,6 +159,8 @@ ranforge/
 │   ├── benchmark_main.cpp
 │   ├── workload_generator.hpp
 │   └── workload_generator.cpp
+├── cuda/
+│   └── vector_add.cu
 ├── include/
 │   └── ranforge/
 │       ├── core/
@@ -152,11 +175,13 @@ ranforge/
 │   ├── main.cpp
 │   └── scheduler/
 │       └── proportional_fair.cpp
-└── tests/
-    └── unit/
-        ├── test_types.cpp
-        ├── test_scheduler.cpp
-        └── test_workload_generator.cpp
+├── tests/
+│   └── unit/
+│       ├── test_types.cpp
+│       ├── test_scheduler.cpp
+│       └── test_workload_generator.cpp
+└── tools/
+    └── ranforge_profile.cpp
 ```
 
 ## Build Instructions
@@ -170,13 +195,16 @@ ranforge/
 - Git.
 - Internet connection for initial dependency downloads.
 
-### Configure a Release Build
+### Configure a CPU-Only Release Build
+
+CUDA support is disabled by default. The CPU-only build does not require the CUDA Toolkit or an NVIDIA GPU.
 
 ```bash
 cmake -S . -B build-release \
     -G Ninja \
     -DCMAKE_BUILD_TYPE=Release \
-    -DCMAKE_CXX_COMPILER=g++-11
+    -DCMAKE_CXX_COMPILER=g++-11 \
+    -DRANFORGE_ENABLE_CUDA=OFF
 ```
 
 ### Build
@@ -229,6 +257,60 @@ sed -n '/^name,iterations/,$p' \
 
 Record the compiler, build configuration, CPU specifications, operating system, benchmark version, and measurement conditions alongside any new baseline.
 
+### Optional CUDA Build
+
+To build the CUDA component, you need:
+
+- NVIDIA CUDA Toolkit with `nvcc`.
+- An NVIDIA GPU compatible with the installed CUDA Toolkit and driver.
+- A CUDA architecture supported by the project configuration.
+
+The current CMake configuration targets architecture `75` (`sm_75`). If using a different GPU architecture, update the `CMAKE_CUDA_ARCHITECTURES` setting in `CMakeLists.txt` accordingly.
+
+#### Configure CUDA-Enabled Release Build
+
+```bash
+cmake -S . -B build-cuda \
+    -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_CXX_COMPILER=g++-11 \
+    -DCMAKE_CUDA_COMPILER=/usr/local/cuda/bin/nvcc \
+    -DRANFORGE_ENABLE_CUDA=ON
+```
+
+Adjust the CUDA compiler path if your CUDA Toolkit is installed elsewhere.
+
+#### Build CUDA Components
+
+```bash
+cmake --build build-cuda -j2
+```
+
+#### Run the CUDA Vector Addition Example
+
+```bash
+./build-cuda/ranforge_cuda_vector_add
+```
+
+Expected output:
+
+```text
+RANForge CUDA vector addition PASSED
+Elements: 1048576
+Threads per block: 256
+Blocks: 4096
+```
+
+#### Run CUDA-Enabled Tests
+
+```bash
+ctest --test-dir build-cuda --output-on-failure
+```
+
+When CUDA is enabled, CTest runs the CPU unit tests and the CUDA vector-add correctness test. The CUDA test requires a working NVIDIA GPU at runtime.
+
+The CUDA-disabled configuration runs only the CPU unit tests and does not require GPU hardware.
+
 ## Development Roadmap
 
 The project is being developed incrementally, with correctness and measurable performance as primary goals.
@@ -239,7 +321,7 @@ The project is being developed incrementally, with correctness and measurable pe
 | 2 | CPU scheduler abstraction and proportional-fair-inspired baseline | Completed |
 | 3 | Deterministic workload generation and benchmarking framework | Completed |
 | 4 | CPU performance analysis and workload scaling | In progress |
-| 5 | CUDA fundamentals and GPU implementation | Planned |
+| 5 | CUDA fundamentals and GPU implementation | In progress |
 | 6 | CPU/GPU performance comparison and optimization | Planned |
 | 7 | Profiling, analysis, and engineering documentation | Planned |
 

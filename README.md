@@ -219,7 +219,7 @@ mkdir -p results
     --benchmark_out_format=csv
 ```
 
-Google Benchmark may include environment information before the CSV header in the output file. To extract the clean CSV data:
+Google Benchmark's CSV output includes environment information before the CSV header. Extract the clean CSV data using:
 
 ```bash
 sed -n '/^name,iterations/,$p' \

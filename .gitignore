@@ -1,6 +1,8 @@
 # Build directories
 /build/
 /build-release/
+/build-cuda/
+/build-cuda-off/
 cmake-build-*/
 
 # Compiled files
